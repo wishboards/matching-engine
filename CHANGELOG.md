@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.2](https://github.com/wishboards/matching-engine/compare/matching-engine-v1.3.1...matching-engine-v1.3.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* harden token boundary matching, deterministic duplicate rule refs, and CI/test coverage ([#109](https://github.com/wishboards/matching-engine/issues/109)) ([7ea0fa8](https://github.com/wishboards/matching-engine/commit/7ea0fa874ff416859a6d384a01ed2895ccf95a15))
+
 ## [1.3.1](https://github.com/wishboards/matching-engine/compare/matching-engine-v1.3.0...matching-engine-v1.3.1) (2026-11-26)
 
 
