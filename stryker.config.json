@@ -1,9 +1,6 @@
 {
   "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
-  "testRunner": "command",
-  "commandRunner": {
-    "command": "npm test"
-  },
+  "testRunner": "vitest",
   "reporters": ["progress", "clear-text", "html", "json", "dashboard"],
   "htmlReporter": {
     "fileName": "reports/mutation/index.html"
@@ -12,12 +9,12 @@
     "version": "main",
     "reportType": "full"
   },
-  "coverageAnalysis": "all",
+  "coverageAnalysis": "perTest",
   "ignoreStatic": false,
   "thresholds": {
     "high": 80,
     "low": 60,
-    "break": null
+    "break": 80
   },
   "mutate": ["src/**/*.ts"]
 }
