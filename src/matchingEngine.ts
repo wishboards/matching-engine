@@ -105,7 +105,7 @@ export const hasToken = (str: unknown, token: string): boolean => {
       tokenRegExpCache.clear();
     }
     const escapedToken = escapeRegExp(token.trim());
-    regex = new RegExp(String.raw`\b${escapedToken}\b`, 'i');
+    regex = new RegExp(String.raw`(?<!\w)${escapedToken}(?!\w)`, 'i');
     tokenRegExpCache.set(token, regex);
   }
   return regex.test(normalizeToken(str));
