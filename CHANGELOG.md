@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.3](https://github.com/wishboards/matching-engine/compare/matching-engine-v1.3.2...matching-engine-v1.3.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **ci:** allow indirect dev-only semver-minor updates to auto-merge ([#121](https://github.com/wishboards/matching-engine/issues/121)) ([b7e595e](https://github.com/wishboards/matching-engine/commit/b7e595ed297045c469b236af03fe366f6a9aa2e9))
+* **ci:** fix dependabot-automerge metadata keys, ecosystems, and gh repo flag ([#119](https://github.com/wishboards/matching-engine/issues/119)) ([c4b0a98](https://github.com/wishboards/matching-engine/commit/c4b0a984a4ad4e98f887c6ba7df54101d0258728))
+* **deps:** update semver and minimatch@11.x in lockfile ([#123](https://github.com/wishboards/matching-engine/issues/123)) ([5effd3f](https://github.com/wishboards/matching-engine/commit/5effd3f962a3c36f236d93e46f0a596ae66ebb3f))
+
 ## [1.3.2](https://github.com/wishboards/matching-engine/compare/matching-engine-v1.3.1...matching-engine-v1.3.2) (2026-11-28)
 
 
