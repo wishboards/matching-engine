@@ -41,7 +41,7 @@ Thank you for your interest in contributing to `@wishboards/matching-engine`!
 1. **Conventional Commits**: Commit messages and PR titles must use Conventional Commits format (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`) with the type at the very start of the subject (do not lead with an emoji).
 2. **Quality Gates**: Ensure `npm run lint`, `npm run type-check`, `npm run format:check`, `npm run build`, and `npm run test:coverage` all pass. Add unit test coverage for any new rule evaluation, validation, or matching behavior.
 3. **Zero Dependencies**: `@wishboards/matching-engine` is designed to have zero runtime dependencies. Do not add external npm packages to `dependencies`.
-4. **Documentation**: Update `README.md` and TSDoc comments whenever public exports, signatures, or validation issue codes change. Do not manually edit `CHANGELOG.md` (managed automatically by `release-please`).
+4. **Documentation**: Keep TSDoc comments in `src/*.ts` up to date whenever public exports, signatures, or validation issue codes change, and update `README.md` only for high-level features or quick-start examples. Do not manually edit `CHANGELOG.md` (managed automatically by `release-please`).
 
 ## License
 
