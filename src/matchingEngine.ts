@@ -1,19 +1,39 @@
 import { Rule, UserProfile, Wish, Conflict } from './types.js';
 
+/**
+ * Normalizes a value into a trimmed, lowercase token string.
+ *
+ * @param value - Input value to normalize (falsy values normalize to `''`).
+ * @returns The trimmed, lowercase string representation.
+ */
 export const normalizeToken = (value: unknown): string =>
   String(value || '')
     .trim()
     .toLowerCase();
 
+/**
+ * Escapes regular expression metacharacters in a string so it can be matched literally.
+ *
+ * @param string - Raw string to escape.
+ * @returns The escaped string safe for interpolation into `new RegExp(...)`.
+ */
 export const escapeRegExp = (string: string): string => {
   return string.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 };
 
+/**
+ * Indexed lookup structure grouping rules by type and target/category attribute.
+ */
 export type RuleIndex = {
+  /** `enrichment` rules keyed by `target_attribute`. */
   enrichmentByTarget: Map<string, Rule[]>;
+  /** `acceptance` rules keyed by `target_attribute`. */
   acceptanceByTarget: Map<string, Rule[]>;
+  /** Same-category `expansion` rules keyed by `target_attribute`. */
   expansionByCategory: Map<string, Rule[]>;
+  /** Same-category `cross_match` rules keyed by `target_attribute`. */
   crossMatchByCategory: Map<string, Rule[]>;
+  /** All `exclusion` rules in declaration order. */
   exclusion: Rule[];
 };
 
@@ -55,6 +75,15 @@ const getParsedTriggers = (rule: Rule): string[] => {
  */
 const ruleIndexCache = new WeakMap<Rule[], RuleIndex>();
 
+/**
+ * Builds and WeakMap-caches a {@link RuleIndex} for fast rule lookup by type and category.
+ *
+ * Only same-category `expansion` and `cross_match` rules (`trigger_attribute === target_attribute`)
+ * are included in `expansionByCategory` and `crossMatchByCategory`.
+ *
+ * @param rules - Array of dynamic matching rules.
+ * @returns Cached or newly constructed {@link RuleIndex} for `rules`.
+ */
 export const getRuleIndex = (rules: Rule[]): RuleIndex => {
   let index = ruleIndexCache.get(rules);
   if (index) return index;
@@ -96,6 +125,18 @@ export const getRuleIndex = (rules: Rule[]): RuleIndex => {
 const MAX_CACHE_SIZE = 1000;
 const tokenRegExpCache = new Map<string, RegExp>();
 
+/**
+ * Checks whether a value contains a standalone token using case-insensitive non-word boundaries
+ * (`(?<!\w)<token>(?!\w)`).
+ *
+ * Using non-word lookarounds rather than `\b` ensures tokens containing punctuation or symbols
+ * (such as `non-binary`, `lgbtq+`, or `c++`) match reliably without matching substrings inside
+ * larger word tokens. Returns `false` if `token` is empty or whitespace-only.
+ *
+ * @param str - Input value to test (normalized via {@link normalizeToken}).
+ * @param token - Token to search for.
+ * @returns `true` if `token` appears as a standalone token in `str`.
+ */
 export const hasToken = (str: unknown, token: string): boolean => {
   if (!token || !token.trim()) return false;
   let regex = tokenRegExpCache.get(token);
@@ -111,6 +152,13 @@ export const hasToken = (str: unknown, token: string): boolean => {
   return regex.test(normalizeToken(str));
 };
 
+/**
+ * Safely parses a JSON string into an object, falling back to `{}` on falsy or invalid input.
+ * Non-string values are returned as-is (or `{}` if falsy).
+ *
+ * @param str - JSON string or pre-parsed object.
+ * @returns Parsed object record, or `{}` if parsing fails.
+ */
 export const parseJsonSafe = (str: unknown): Record<string, unknown> => {
   if (!str) return {};
   if (typeof str !== 'string') return (str as Record<string, unknown>) || {};
@@ -121,6 +169,13 @@ export const parseJsonSafe = (str: unknown): Record<string, unknown> => {
   }
 };
 
+/**
+ * Normalizes a string, array, or arbitrary value into a flat array of trimmed, non-empty strings,
+ * splitting any comma-delimited entries.
+ *
+ * @param value - Raw attribute value (single string, comma-separated string, array, or nullish).
+ * @returns Flat array of trimmed, non-empty string tokens.
+ */
 export const normalizeArrayInput = (value: unknown): string[] => {
   if (!value) return [];
 
@@ -145,6 +200,14 @@ export const normalizeArrayInput = (value: unknown): string[] => {
   return result;
 };
 
+/**
+ * Parses raw attribute input (a JSON string or attribute map object) into a normalized
+ * `Record<string, string[]>` map where each category's values are normalized via
+ * {@link normalizeArrayInput}.
+ *
+ * @param rawAttrs - JSON string or attribute map object.
+ * @returns Normalized map of attribute categories to string arrays (empty object for invalid input).
+ */
 export const parseAttributesInput = (rawAttrs: unknown): Record<string, string[]> => {
   const result: Record<string, string[]> = {};
   if (!rawAttrs) return result;
@@ -162,6 +225,19 @@ export const parseAttributesInput = (rawAttrs: unknown): Record<string, string[]
   return result;
 };
 
+/**
+ * Evaluates whether a rule's optional `context_attribute` / `context_value` condition is
+ * satisfied by `contextProfile`.
+ *
+ * Returns `true` if the rule has no context condition, and `false` if `contextProfile` is
+ * `undefined` when a context condition is present. Context attribute values are expanded via
+ * {@link getExpandedDesired} before token matching.
+ *
+ * @param rule - Rule whose context condition is being checked.
+ * @param contextProfile - Normalized attribute map of the profile providing context.
+ * @param rules - Active ruleset used to expand context attribute values. Defaults to `[]`.
+ * @returns `true` if the rule's context condition is met (or absent).
+ */
 export const matchesContext = (
   rule: Rule,
   contextProfile: Record<string, string[]> | undefined,
@@ -175,6 +251,16 @@ export const matchesContext = (
   return expandedCtxVals.some((v) => hasToken(v, rule.context_value!));
 };
 
+/**
+ * Expands a list of desired or attribute values for a given category using matching same-category
+ * `expansion` rules (synonyms and variants).
+ *
+ * @param desiredVals - Raw attribute values for `category`.
+ * @param category - Attribute category name (e.g., `'gender'`, `'role'`).
+ * @param rules - Active matching rules array. Defaults to `[]`.
+ * @param contextProfile - Optional normalized profile used to evaluate contextual expansion rules.
+ * @returns Deduplicated array of normalized lowercase values including originals and expansions.
+ */
 export const getExpandedDesired = (
   desiredVals: string[],
   category: string,
@@ -200,6 +286,16 @@ export const getExpandedDesired = (
   return Array.from(result);
 };
 
+/**
+ * Identifies mutually exclusive attribute conflicts in `attributes` based on `exclusion` rules.
+ *
+ * Each attribute category is first expanded via {@link getExpandedDesired} (using `attributes`
+ * as the context profile). Supports comma-separated trigger, target, and context values.
+ *
+ * @param attributes - Normalized attribute map to check for conflicts.
+ * @param rules - Active matching rules array. Defaults to `[]`.
+ * @returns Array of {@link Conflict} objects describing every triggered exclusion rule.
+ */
 export const getExclusionConflicts = (
   attributes: Record<string, string[]>,
   rules: Rule[] = []
@@ -254,6 +350,17 @@ export const getExclusionConflicts = (
   return conflicts;
 };
 
+/**
+ * Evaluates whether a rule's trigger and optional context conditions match `userAttributes`.
+ *
+ * Short-circuits when the trigger does not match. Context values are expanded via
+ * {@link getExpandedDesired} before token matching.
+ *
+ * @param rule - Rule to evaluate.
+ * @param userAttributes - Normalized attribute map of the user.
+ * @param rules - Active ruleset used for context expansion. Defaults to `[]`.
+ * @returns `true` if both trigger and optional context conditions match.
+ */
 export const evaluateRuleConditions = (
   rule: Rule,
   userAttributes: Record<string, string[]>,
@@ -279,6 +386,15 @@ export const evaluateRuleConditions = (
   return contextMatch;
 };
 
+/**
+ * Enriches a user's attribute values for `targetCategory` by applying matching `enrichment` rules
+ * (e.g., implicitly adding `'woman'` to `'gender'` when `'orientation'` contains `'lesbian'`).
+ *
+ * @param userAttributes - Normalized attribute map of the user.
+ * @param targetCategory - Attribute category to enrich.
+ * @param rules - Active matching rules array. Defaults to `[]`.
+ * @returns Deduplicated array of normalized lowercase attribute values for `targetCategory`.
+ */
 export const enrichAttributes = (
   userAttributes: Record<string, string[]>,
   targetCategory: string,
@@ -295,6 +411,15 @@ export const enrichAttributes = (
   return Array.from(enriched);
 };
 
+/**
+ * Builds the set of accepted normalized target values for `targetCategory` from all matching
+ * `acceptance` rules (supporting comma-separated `target_value` lists).
+ *
+ * @param userAttributes - Normalized attribute map of the user.
+ * @param targetCategory - Attribute category whose accepted values are computed.
+ * @param rules - Active matching rules array. Defaults to `[]`.
+ * @returns Set of accepted normalized lowercase values for `targetCategory`.
+ */
 export const buildAcceptedSet = (
   userAttributes: Record<string, string[]>,
   targetCategory: string,
@@ -312,6 +437,17 @@ export const buildAcceptedSet = (
   return accepted;
 };
 
+/**
+ * Applies a single `cross_match` rule bidirectionally to `val`, mutating `result` with any
+ * complementary normalized values when `contextProfile` is omitted or satisfies
+ * {@link matchesContext}.
+ *
+ * @param val - Attribute value being cross-matched.
+ * @param rule - `cross_match` rule to apply.
+ * @param contextProfile - Optional normalized profile used to evaluate contextual rules.
+ * @param rules - Active matching rules array used for context evaluation.
+ * @param result - Output set populated with matched complementary values.
+ */
 export const applyCrossRule = (
   val: string,
   rule: Rule,
@@ -329,6 +465,16 @@ export const applyCrossRule = (
   }
 };
 
+/**
+ * Computes complementary values for `desiredVals` in `category` using all matching same-category
+ * `cross_match` rules.
+ *
+ * @param desiredVals - Attribute values to cross-match.
+ * @param category - Attribute category name (e.g., `'role'`).
+ * @param rules - Active matching rules array. Defaults to `[]`.
+ * @param contextProfile - Optional normalized profile used to evaluate contextual rules.
+ * @returns Deduplicated array of complementary normalized lowercase values.
+ */
 export const getCrossMatchedDesired = (
   desiredVals: string[],
   category: string,
@@ -346,6 +492,21 @@ export const getCrossMatchedDesired = (
   return Array.from(result);
 };
 
+/**
+ * Checks whether `searcherVals` satisfy `desiredVals` for `category` directly, through
+ * `expansion` rules, through bidirectional `cross_match` rules, or through `expansion` rules
+ * applied to cross-matched values.
+ *
+ * Returns `true` when `desiredVals` is empty, and `false` when `searcherVals` is empty while
+ * `desiredVals` is non-empty.
+ *
+ * @param searcherVals - Attribute values held by the searcher/candidate.
+ * @param desiredVals - Attribute values desired by the counterpart.
+ * @param category - Attribute category name.
+ * @param rules - Active matching rules array. Defaults to `[]`.
+ * @param contextProfile - Optional normalized profile used to evaluate contextual rules.
+ * @returns `true` if at least one desired (or expanded/cross-matched) value matches `searcherVals`.
+ */
 export const matchesAttribute = (
   searcherVals: string[],
   desiredVals: string[],
@@ -411,6 +572,20 @@ export const matchesAttribute = (
   return false;
 };
 
+/**
+ * Evaluates whether `searcherAttributes` implicitly accept `desiredValues` for `targetCategory`
+ * via `acceptance` rules.
+ *
+ * Returns `true` when `desiredValues` is empty or when no `acceptance` rules exist for
+ * `targetCategory`. Otherwise, builds the accepted set via {@link buildAcceptedSet} and verifies
+ * compatibility via {@link matchesAttribute}.
+ *
+ * @param searcherAttributes - Normalized attribute map of the evaluating profile.
+ * @param desiredValues - Attribute values of the counterpart in `targetCategory`. Defaults to `[]`.
+ * @param targetCategory - Attribute category being evaluated.
+ * @param rules - Active matching rules array. Defaults to `[]`.
+ * @returns `true` if `searcherAttributes` implicitly accept `desiredValues`.
+ */
 export const matchesImplicitPreference = (
   searcherAttributes: Record<string, string[]>,
   desiredValues: string[] = [],
@@ -433,10 +608,15 @@ export const matchesImplicitPreference = (
 /**
  * Evaluates bidirectional identity compatibility between a wish and a searcher profile.
  *
- * @param wish The wish object containing creator_attributes and desired_attributes.
- * @param searcher The user profile searching or viewing wishes.
- * @param rules Dynamic matching rules array (expansion, enrichment, acceptance, exclusion, cross_match).
- * @returns True if creator and searcher are mutually compatible under the rule set.
+ * Parses and enriches both profiles using `enrichment` rules, then verifies across every relevant
+ * category that the searcher implicitly accepts the creator's attributes and that the creator
+ * accepts the searcher's attributes (via explicit `desired_attributes` when provided, or implicit
+ * `acceptance` preferences otherwise).
+ *
+ * @param wish - The wish object containing `creator_attributes` and `desired_attributes`.
+ * @param searcher - The user profile searching or viewing wishes.
+ * @param rules - Dynamic matching rules array (`expansion`, `enrichment`, `acceptance`, `exclusion`, `cross_match`). Defaults to `[]`.
+ * @returns `true` if creator and searcher are mutually compatible under the rule set.
  */
 export const isCompatible = (wish: Wish, searcher: UserProfile, rules: Rule[] = []): boolean => {
   const creatorProfileRaw =

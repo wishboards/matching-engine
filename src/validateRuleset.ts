@@ -697,8 +697,21 @@ const detectOrphanReferences = (
 /**
  * Pure, synchronous, deterministic rule-graph linter for `@wishboards/matching-engine`.
  *
- * Detects expansion cycles/self-loops, exclusion contradictions across all rule types,
- * empty/malformed/duplicate rules, and orphan attribute/term references.
+ * Inspects a ruleset for structural defects (`MALFORMED_RULE`, `EMPTY_RULE`, `INCOMPLETE_CONTEXT`,
+ * `CROSS_CATEGORY_EXPANSION`, `CROSS_CATEGORY_CROSS_MATCH`), semantic duplicates
+ * (`DUPLICATE_RULE`), expansion self-loops and cycles (`EXPANSION_SELF_LOOP`, `EXPANSION_CYCLE`),
+ * exclusion self-contradictions and cross-rule contradictions
+ * (`EXCLUSION_SELF_CONTRADICTION`, `EXCLUSION_CROSS_MATCH_CONTRADICTION`,
+ * `EXCLUSION_ACCEPTANCE_CONTRADICTION`, `EXCLUSION_ENRICHMENT_CONTRADICTION`,
+ * `EXCLUSION_EXPANSION_CONTRADICTION`), and optional orphan attribute/term references
+ * (`ORPHAN_ATTRIBUTE`, `ORPHAN_TERM`).
+ *
+ * Returned `errors` and `warnings` arrays are deterministically sorted by
+ * `(code, ruleIndices, attribute, message)`.
+ *
+ * @param rules - Array of matching rules to validate.
+ * @param options - Optional vocabulary and strictness settings for orphan checks. Defaults to `{}`.
+ * @returns Deterministic {@link ValidationResult} containing `valid`, `errors`, and `warnings`.
  */
 export const validateRuleset = (
   rules: Rule[],
