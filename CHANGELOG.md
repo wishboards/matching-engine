@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.4](https://github.com/wishboards/matching-engine/compare/matching-engine-v1.3.3...matching-engine-v1.3.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **watchdog:** assign tracking issue via WATCHDOG_ASSIGNEE variable ([#127](https://github.com/wishboards/matching-engine/issues/127)) ([87ba169](https://github.com/wishboards/matching-engine/commit/87ba1696984602f824fcdbe090e8ef057a31fbeb))
+
 ## [1.3.3](https://github.com/wishboards/matching-engine/compare/matching-engine-v1.3.2...matching-engine-v1.3.3) (2026-12-18)
 
 
